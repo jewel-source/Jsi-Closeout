@@ -10,6 +10,8 @@ import type { QuoteRequestItem } from "@/lib/types";
 interface QuoteCartValue {
   items: QuoteRequestItem[];
   addItem: (item: Omit<QuoteRequestItem, "quantity">) => void;
+  /** Adds every item not already in the cart; returns how many were new. */
+  addItems: (items: Omit<QuoteRequestItem, "quantity">[]) => number;
   removeItem: (id: string) => void;
   setQuantity: (id: string, quantity: number) => void;
   clear: () => void;
@@ -38,6 +40,23 @@ export function QuoteCartProvider({ children }: { children: ReactNode }) {
       return [...prev, { ...item, quantity: 1 }];
     });
   };
+  const addItems: QuoteCartValue["addItems"] = (incoming) => {
+    const existing = new Set(items.map((i) => i.id));
+    const fresh = incoming.filter(
+      (item, index) =>
+        !existing.has(item.id) && incoming.findIndex((o) => o.id === item.id) === index,
+    );
+    if (fresh.length > 0) {
+      setItems((prev) => {
+        const have = new Set(prev.map((i) => i.id));
+        return [
+          ...prev,
+          ...fresh.filter((i) => !have.has(i.id)).map((i) => ({ ...i, quantity: 1 })),
+        ];
+      });
+    }
+    return fresh.length;
+  };
   const removeItem = (id: string) => {
     setItems((prev) => prev.filter((i) => i.id !== id));
   };
@@ -52,7 +71,7 @@ export function QuoteCartProvider({ children }: { children: ReactNode }) {
   const isInCart = (id: string) => items.some((i) => i.id === id);
   return (
     <QuoteCartContext.Provider
-      value={{ items, addItem, removeItem, setQuantity, clear, isInCart }}
+      value={{ items, addItem, addItems, removeItem, setQuantity, clear, isInCart }}
     >
       {children}
     </QuoteCartContext.Provider>

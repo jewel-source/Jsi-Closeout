@@ -4,7 +4,7 @@ import { buildCatalogHref, type CatalogStatus } from "@/lib/catalogUrl";
 
 const TABS: { status: CatalogStatus; label: string }[] = [
   { status: "in-stock", label: "In Stock" },
-  { status: "sold", label: "Sold Out" },
+  { status: "sold", label: "Available to Order" },
 ];
 
 export default function StatusTabs({
@@ -26,7 +26,7 @@ export default function StatusTabs({
     <div
       role="tablist"
       aria-label="Availability"
-      className="inline-flex w-full sm:w-auto rounded-full bg-[var(--color-tint)] p-1 border border-[var(--color-accent)]/15"
+      className="inline-flex w-full sm:w-auto shrink-0 rounded-full bg-[var(--color-tint)] p-1 border border-[var(--color-accent)]/15"
     >
       {TABS.map((tab) => {
         const active = tab.status === status;

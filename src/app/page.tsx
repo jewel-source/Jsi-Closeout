@@ -1,5 +1,6 @@
 import { getCatalog, getCategories, getMetals } from "@/lib/catalog";
 import ProductCard from "@/components/ProductCard";
+import AddAllToQuoteButton from "@/components/AddAllToQuoteButton";
 import SearchBar from "@/components/SearchBar";
 import FilterBar from "@/components/FilterBar";
 import Pagination from "@/components/Pagination";
@@ -68,6 +69,13 @@ export default async function Home({ searchParams }: PageProps<"/">) {
     sold: catalog.filter((item) => item.soldOut && matchesFilters(item) && matchesSearch(item) && inPhotos(item)).length,
   };
 
+  const hasActiveFilters =
+    selectedMetals.length > 0 ||
+    selectedCategories.length > 0 ||
+    Boolean(searchQuery) ||
+    photoRanges.length > 0 ||
+    (status === "in-stock" && (qtyRanges.length > 0 || priceRanges.length > 0));
+
   const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
   const requestedPage = typeof params.page === "string" ? parseInt(params.page, 10) : 1;
   const page = Number.isFinite(requestedPage)
@@ -91,7 +99,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             {selectedMetals.length > 0 || selectedCategories.length > 0 || searchQuery || photoRanges.length > 0 || (status === "in-stock" && (qtyRanges.length > 0 || priceRanges.length > 0))
               ? " match your filters"
               : status === "sold"
-                ? " sold out — available to reorder"
+                ? " available to order"
                 : " in stock"}
             {totalPages > 1 ? ` · page ${page} of ${totalPages}` : ""}
           </p>
@@ -99,36 +107,36 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       </section>
 
       <div className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
-        <div className="mb-4">
-          <SearchBar
-            query={searchQuery}
-            status={status}
-            metal={selectedMetals}
-            category={selectedCategories}
-            qty={status === "in-stock" ? qtyRanges.map((r) => r.value) : undefined}
-            price={status === "in-stock" ? priceRanges.map((r) => r.value) : undefined}
-            photos={photoRanges.map((r) => r.value)}
-            sort={status === "in-stock" ? qtySort : undefined}
-            clearHref={buildCatalogHref({
-              status,
-              metal: selectedMetals,
-              category: selectedCategories,
-              qty: qtyRanges.map((r) => r.value),
-              price: priceRanges.map((r) => r.value),
-              photos: photoRanges.map((r) => r.value),
-              sort: qtySort,
-            })}
-          />
-        </div>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <StatusTabs
-            status={status}
-            counts={counts}
-            metal={selectedMetals}
-            category={selectedCategories}
-            photos={photoRanges.map((r) => r.value)}
-            q={searchQuery}
-          />
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <StatusTabs
+              status={status}
+              counts={counts}
+              metal={selectedMetals}
+              category={selectedCategories}
+              photos={photoRanges.map((r) => r.value)}
+              q={searchQuery}
+            />
+            <SearchBar
+              query={searchQuery}
+              status={status}
+              metal={selectedMetals}
+              category={selectedCategories}
+              qty={status === "in-stock" ? qtyRanges.map((r) => r.value) : undefined}
+              price={status === "in-stock" ? priceRanges.map((r) => r.value) : undefined}
+              photos={photoRanges.map((r) => r.value)}
+              sort={status === "in-stock" ? qtySort : undefined}
+              clearHref={buildCatalogHref({
+                status,
+                metal: selectedMetals,
+                category: selectedCategories,
+                qty: qtyRanges.map((r) => r.value),
+                price: priceRanges.map((r) => r.value),
+                photos: photoRanges.map((r) => r.value),
+                sort: qtySort,
+              })}
+            />
+          </div>
           <FilterBar
             metals={metals}
             categories={categories}
@@ -147,7 +155,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           {items.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[var(--color-accent)]/25 bg-[var(--color-tint)] p-10 text-center">
               <p className="text-[var(--foreground)]/70">
-                No {status === "sold" ? "sold-out" : "in-stock"} pieces match these filters.
+                No {status === "sold" ? "available-to-order" : "in-stock"} pieces match these filters.
               </p>
               <Link
                 href={buildCatalogHref({ status })}
@@ -158,6 +166,16 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             </div>
           ) : (
             <>
+              {hasActiveFilters && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-accent)]/15 bg-[var(--color-tint)] px-4 py-3">
+                  <span className="text-sm text-[var(--foreground)]/75">
+                    {items.length.toLocaleString()} {items.length === 1 ? "piece" : "pieces"} match your filters
+                  </span>
+                  <AddAllToQuoteButton
+                    items={items.map(({ id, styleNumber, name }) => ({ id, styleNumber, name }))}
+                  />
+                </div>
+              )}
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
                 {pageItems.map((item) => (
                   <ProductCard key={item.id} item={item} />
