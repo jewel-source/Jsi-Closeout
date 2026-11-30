@@ -24,18 +24,24 @@ export default function Pagination({
   metal,
   category,
   qty,
+  price,
+  photos,
+  q,
   sort,
   status,
 }: {
   page: number;
   totalPages: number;
-  metal?: string;
-  category?: string;
-  qty?: string;
+  metal?: string[];
+  category?: string[];
+  qty?: string[];
+  price?: string[];
+  photos?: string[];
+  q?: string;
   sort?: string;
   status: CatalogStatus;
 }) {
-  const hrefFor = (target: number) => buildCatalogHref({ status, metal, category, qty, sort, page: target });
+  const hrefFor = (target: number) => buildCatalogHref({ status, metal, category, qty, price, photos, q, sort, page: target });
   if (totalPages <= 1) return null;
 
   return (

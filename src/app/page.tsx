@@ -1,11 +1,17 @@
 import { getCatalog, getCategories, getMetals } from "@/lib/catalog";
 import ProductCard from "@/components/ProductCard";
+import SearchBar from "@/components/SearchBar";
 import FilterBar from "@/components/FilterBar";
 import Pagination from "@/components/Pagination";
 import StatusTabs from "@/components/StatusTabs";
 import {
   buildCatalogHref,
-  parseQtyRange,
+  inPriceRanges,
+  inQtyRanges,
+  parsePhotoRanges,
+  parsePriceRanges,
+  parseQtyRanges,
+  toList,
   parseQtySort,
   type CatalogStatus,
 } from "@/lib/catalogUrl";
@@ -15,10 +21,14 @@ const PAGE_SIZE = 24;
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const params = await searchParams;
-  const selectedMetal = typeof params.metal === "string" ? params.metal : undefined;
-  const selectedCategory = typeof params.category === "string" ? params.category : undefined;
+  const selectedMetals = toList(params.metal);
+  const selectedCategories = toList(params.category);
 
-  const qtyRange = parseQtyRange(typeof params.qty === "string" ? params.qty : undefined);
+  const qtyRanges = parseQtyRanges(params.qty);
+  const photoRanges = parsePhotoRanges(params.photos);
+  const priceRanges = parsePriceRanges(params.price);
+  const searchQuery = typeof params.q === "string" ? params.q.trim() : "";
+  const normalizedQuery = searchQuery.toLowerCase();
   const qtySort = parseQtySort(typeof params.sort === "string" ? params.sort : undefined);
   const status: CatalogStatus = params.status === "sold" ? "sold" : "in-stock";
 
@@ -27,15 +37,17 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const metals = getMetals(statusItems);
   const categories = getCategories(statusItems);
   const matchesFilters = (item: (typeof catalog)[number]) =>
-    (!selectedMetal || item.metal === selectedMetal) &&
-    (!selectedCategory || item.category === selectedCategory);
+    (selectedMetals.length === 0 || (item.metal !== undefined && selectedMetals.includes(item.metal))) &&
+    (selectedCategories.length === 0 || selectedCategories.includes(item.category));
+  const matchesSearch = (item: (typeof catalog)[number]) =>
+    !normalizedQuery || item.styleNumber.toLowerCase().includes(normalizedQuery);
+  const inPrice = (item: (typeof catalog)[number]) => inPriceRanges(item.price, priceRanges);
+  const inPhotos = (item: (typeof catalog)[number]) => inQtyRanges(item.photos.length, photoRanges);
   const inQtyRange = (item: (typeof catalog)[number]) =>
-    !qtyRange ||
-    (item.quantityAvailable !== undefined &&
-      item.quantityAvailable >= qtyRange.min &&
-      item.quantityAvailable <= qtyRange.max);
+    inQtyRanges(item.quantityAvailable, qtyRanges);
   const items = statusItems.filter(
-    (item) => matchesFilters(item) && (status === "sold" || inQtyRange(item)),
+    (item) => matchesFilters(item) && matchesSearch(item) && inPhotos(item) &&
+      (status === "sold" || (inQtyRange(item) && inPrice(item))),
   );
   if (status === "in-stock") {
     const direction = qtySort === "qty-desc" ? -1 : 1;
@@ -46,9 +58,14 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   }
   const counts: Record<CatalogStatus, number> = {
     "in-stock": catalog.filter(
-      (item) => !item.soldOut && matchesFilters(item) && inQtyRange(item),
+      (item) => !item.soldOut &&
+        matchesFilters(item) &&
+        matchesSearch(item) &&
+        inPhotos(item) &&
+        inQtyRange(item) &&
+        inPrice(item),
     ).length,
-    sold: catalog.filter((item) => item.soldOut && matchesFilters(item)).length,
+    sold: catalog.filter((item) => item.soldOut && matchesFilters(item) && matchesSearch(item) && inPhotos(item)).length,
   };
 
   const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
@@ -71,7 +88,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           </p>
           <p className="mt-6 text-sm text-[var(--foreground)]/55">
             {items.length.toLocaleString()} {items.length === 1 ? "piece" : "pieces"}
-            {selectedMetal || selectedCategory || (status === "in-stock" && qtyRange)
+            {selectedMetals.length > 0 || selectedCategories.length > 0 || searchQuery || photoRanges.length > 0 || (status === "in-stock" && (qtyRanges.length > 0 || priceRanges.length > 0))
               ? " match your filters"
               : status === "sold"
                 ? " sold out — available to reorder"
@@ -82,19 +99,45 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       </section>
 
       <div className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
+        <div className="mb-4">
+          <SearchBar
+            query={searchQuery}
+            status={status}
+            metal={selectedMetals}
+            category={selectedCategories}
+            qty={status === "in-stock" ? qtyRanges.map((r) => r.value) : undefined}
+            price={status === "in-stock" ? priceRanges.map((r) => r.value) : undefined}
+            photos={photoRanges.map((r) => r.value)}
+            sort={status === "in-stock" ? qtySort : undefined}
+            clearHref={buildCatalogHref({
+              status,
+              metal: selectedMetals,
+              category: selectedCategories,
+              qty: qtyRanges.map((r) => r.value),
+              price: priceRanges.map((r) => r.value),
+              photos: photoRanges.map((r) => r.value),
+              sort: qtySort,
+            })}
+          />
+        </div>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <StatusTabs
             status={status}
             counts={counts}
-            metal={selectedMetal}
-            category={selectedCategory}
+            metal={selectedMetals}
+            category={selectedCategories}
+            photos={photoRanges.map((r) => r.value)}
+            q={searchQuery}
           />
           <FilterBar
             metals={metals}
             categories={categories}
-            selectedMetal={selectedMetal}
-            selectedCategory={selectedCategory}
-            selectedQty={status === "in-stock" ? qtyRange?.value : undefined}
+            selectedMetals={selectedMetals}
+            selectedCategories={selectedCategories}
+            selectedQty={status === "in-stock" ? qtyRanges.map((r) => r.value) : []}
+            selectedPrice={status === "in-stock" ? priceRanges.map((r) => r.value) : []}
+            searchQuery={searchQuery}
+            selectedPhotos={photoRanges.map((r) => r.value)}
             selectedSort={status === "in-stock" ? qtySort : undefined}
             status={status}
           />
@@ -123,9 +166,12 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               <Pagination
                 page={page}
                 totalPages={totalPages}
-                metal={selectedMetal}
-                category={selectedCategory}
-                qty={status === "in-stock" ? qtyRange?.value : undefined}
+                metal={selectedMetals}
+                category={selectedCategories}
+                qty={status === "in-stock" ? qtyRanges.map((r) => r.value) : undefined}
+                price={status === "in-stock" ? priceRanges.map((r) => r.value) : undefined}
+                photos={photoRanges.map((r) => r.value)}
+                q={searchQuery}
                 sort={status === "in-stock" ? qtySort : undefined}
                 status={status}
               />

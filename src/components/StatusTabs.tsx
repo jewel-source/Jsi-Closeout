@@ -12,11 +12,15 @@ export default function StatusTabs({
   counts,
   metal,
   category,
+  photos,
+  q,
 }: {
   status: CatalogStatus;
   counts: Record<CatalogStatus, number>;
-  metal?: string;
-  category?: string;
+  metal?: string[];
+  category?: string[];
+  photos?: string[];
+  q?: string;
 }) {
   return (
     <div
@@ -29,7 +33,7 @@ export default function StatusTabs({
         return (
           <Link
             key={tab.status}
-            href={buildCatalogHref({ status: tab.status, metal, category })}
+            href={buildCatalogHref({ status: tab.status, metal, category, photos, q })}
             role="tab"
             aria-selected={active}
             className={`flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-full px-5 h-10 text-sm font-medium transition-colors ${

@@ -32,3 +32,21 @@ export function getMetals(items: JewelryItem[] = getCatalog()): string[] {
   );
   return Array.from(metals).sort();
 }
+
+export const REPORT_MIN_PRICE = 300;
+export const REPORT_MIN_PHOTOS = 2;
+export const REPORT_QTY = 1;
+
+/** In stock, 2+ photos, price over $300, and exactly 1 piece available. */
+export function getReportItems(items: JewelryItem[] = getCatalog()): JewelryItem[] {
+  return items
+    .filter(
+      (item) =>
+        !item.soldOut &&
+        item.photos.length >= REPORT_MIN_PHOTOS &&
+        item.price !== undefined &&
+        item.price > REPORT_MIN_PRICE &&
+        item.quantityAvailable === REPORT_QTY,
+    )
+    .sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
+}
